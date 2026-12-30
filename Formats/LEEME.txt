@@ -1,0 +1,53 @@
+﻿FORMATS
+El sonido del CD, el casete, el reel to reel y el vinilo.
+Plugin VST3 para Windows 10 y 11 (64 bits)
+Nostalgic Plugins - gratuito
+
+
+INSTALAR
+Cierra tu programa de audio y abre el instalador. Eso es todo.
+Para quitarlo: Configuración de Windows > Aplicaciones > Formats.
+Si en Reaper no aparece: Options > Preferences > Plug-ins > VST > Re-scan.
+Windows puede avisar que el archivo es de un editor desconocido, porque no
+tiene firma digital.
+
+
+LO BÁSICO
+CD, Casete, Reel, Vinilo   Cada equipo guarda sus propios ajustes.
+Emulación / Original       Compara con la mezcla sin tocar. No iguala el volumen.
+INPUT                      Cuánto entra al equipo: más nivel, más saturación.
+OUTPUT                     Volumen final, para compensar.
+Frenar                     Detiene la cinta o el disco de a poco. En el CD abre
+                           la bandeja y corta el sonido. Se puede automatizar.
+Aluminio / Negro           Cambia el color del panel y de los equipos.
+
+Las perillas se arrastran hacia arriba o abajo (con Shift, más fino). Doble clic
+en la perilla vuelve al valor inicial. Un clic en el número permite escribirlo.
+
+
+MEDIDOR dBFS
+Barra llena: RMS (promedio de 300 ms). Barra tenue: peak. Línea blanca:
+retención. El número de Peak es el máximo desde el último Reset y se pone rojo
+al llegar a 0 dBFS. El RMS es matemático: un tono puro da 3 dB menos que su pico.
+IN mide después de INPUT; OUT, lo que sale del plugin.
+
+
+DETALLES
+Tipos de cinta Reel: ocho, y cada uno cambia el carrete. La envejecida
+              tiene cortes propios.
+Tipos de disco Vinilo: ocho, y cada uno cambia el disco. Pasta 78 es mono.
+Noise         En 0 no agrega ningún ruido.
+Delay         Eco entre cabezas del reel: 267, 133 o 67 ms según los IPS.
+Cortes        Pérdidas breves de la cinta, al azar.
+Posición      Borde o centro del disco: hacia el centro hay menos agudos y más
+              distorsión.
+Casetera      0 dB equivale a -6 dBFS de pico.
+Vúmetros      0 VU equivale a -14 dBFS RMS.
+El plugin tiene unos 7 ms de demora, que el programa de audio compensa solo.
+La demora es fija y no cambia al pasar de un equipo a otro.
+
+
+Los equipos son diseños propios con valores típicos de cada formato: no
+representan productos de ninguna marca.
+Hecho con JUCE (juce.com). VST es marca de Steinberg Media Technologies GmbH.
+Tipografías Geist y Michroma, licencia SIL Open Font License 1.1.
