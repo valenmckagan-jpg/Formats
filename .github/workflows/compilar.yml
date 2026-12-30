@@ -1,0 +1,26 @@
+name: Compilar Formats
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  plugin:
+    runs-on: windows-latest
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S Formats -B b -A x64
+      - run: cmake --build b --config Release --target Formats_VST3 --parallel
+      - run: mkdir d && cp -r b/Formats_artefacts/Release/VST3/*.vst3 Formats/LEEME.txt d/
+      - uses: actions/upload-artifact@v4
+        with: {name: Formats-VST3-suelto, path: d}
+  instalador:
+    needs: plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: Formats-VST3-suelto, path: d}
+      - run: sudo apt-get update -q && sudo apt-get install -yq nsis
+      - run: makensis -DVERSION=1.0.0 "-DORIGEN=$PWD/d" Formats/Instalador/instalador.nsi && mv Formats/Instalador/*.exe .
+      - uses: actions/upload-artifact@v4
+        with: {name: INSTALADOR-Formats, path: "*.exe"}
