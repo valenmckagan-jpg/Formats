@@ -6,12 +6,14 @@ String FormatsProcessor::knobText (int kind, float v)
 {
     switch (kind)
     {
-        case fm::BIAS: { const float b = v * 0.06f - 3; return (b > 0.04f ? "+" : "") + String (std::abs (b) < 0.05f ? 0.0f : b, 1); }
+        case fm::BIAS: { const float b = v * 0.12f - 6; return (b > 0.04f ? "+" : "") + String (std::abs (b) < 0.05f ? 0.0f : b, 1); }
         case fm::WOW5: return String (v * 0.005f, 2) + " %";
         case fm::WOW3: return String (v * 0.003f, 2) + " %";
-        case fm::AZI:  return String (roundToInt (v * 0.3f)) + String::fromUTF8 ("′");
-        case fm::BITS: return String (roundToInt (8 + v * 0.08f));
-        case fm::JIT:  return String (roundToInt (v * 20)) + " ps";
+        case fm::AZI:  return String (roundToInt (v * 0.6f)) + String::fromUTF8 ("′");
+        case fm::BITS: return String (roundToInt (4 + v * 0.12f));
+        case fm::JIT:  return String (roundToInt (v * v * 0.04f)) + " ns";
+        case fm::WOWT: return String (fm::wowPc (v), 2) + " %";
+        case fm::FLUT: return String (fm::flutPc (v), 2) + " %";
         case fm::POS:  return v < 34 ? "Borde" : (v < 67 ? "Medio" : "Centro");
         default:       return String (roundToInt (v)) + " %";
     }
@@ -21,12 +23,14 @@ float FormatsProcessor::knobValue (int kind, const String& text)
     const auto t = text.trim().replaceCharacter (',', '.'); const float x = t.retainCharacters ("0123456789.-").getFloatValue(); float v = x;
     switch (kind)
     {
-        case fm::BIAS: v = (x + 3) / 0.06f; break;
+        case fm::BIAS: v = (x + 6) / 0.12f; break;
         case fm::WOW5: v = x / 0.005f; break;
         case fm::WOW3: v = x / 0.003f; break;
-        case fm::AZI:  v = x / 0.3f; break;
-        case fm::BITS: v = (x - 8) / 0.08f; break;
-        case fm::JIT:  v = x / 20; break;
+        case fm::AZI:  v = x / 0.6f; break;
+        case fm::BITS: v = (x - 4) / 0.12f; break;
+        case fm::JIT:  v = std::sqrt (jmax (0.0f, x) / 0.04f); break;
+        case fm::WOWT: v = 100 * std::sqrt (jmax (0.0f, x) / 2.5f); break;
+        case fm::FLUT: v = 100 * std::sqrt (jmax (0.0f, x) / 1.5f); break;
         case fm::POS:  if (t.startsWithIgnoreCase ("b")) v = 0; else if (t.startsWithIgnoreCase ("m")) v = 50; else if (t.startsWithIgnoreCase ("c")) v = 100; break;
         default: break;
     }

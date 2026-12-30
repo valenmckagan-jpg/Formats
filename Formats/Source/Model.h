@@ -12,7 +12,10 @@ constexpr double pi = 3.14159265358979323846;
 enum { CD, CASETE, REEL, VINILO };
 
 struct Knob { const char* name; int kind; float def; };   // kind: ver textos en el procesador
-enum { PCT, BIAS, WOW5, WOW3, AZI, BITS, JIT, POS };
+enum { PCT, BIAS, WOW5, WOW3, AZI, BITS, JIT, POS, WOWT, FLUT };
+// las perillas de cinta son progresivas: el primer tramo es fino y el final es exagerado
+inline double wowPc (double v) { return 2.5 * v * v / 10000; }
+inline double flutPc (double v) { return 1.5 * v * v / 10000; }
 struct Type { const char* name; const char* detail; double cut, sn, h3; };
 struct Format
 {
@@ -24,16 +27,16 @@ inline const Format formats[4] = {
     { "cd", "CD", "Reproductor de los 2000", "Tipo de conversor", 4,
       { { "Filtro abrupto", "Primeros lectores", 20200, 84, -78 }, { "Multibit", "16 bits, firme", 20800, 94, -88 }, { "Un bit", "Suave arriba", 20500, 96, -90 }, { "Portátil", "Pocos graves", 19500, 86, -72 } },
       "Disco", 3, { "Limpio", "Rayado", "Copia" }, "Salida", 2, { "Analógica", "Digital" }, 1, 0, 0,
-      { { "Bits", BITS, 100 }, { "Jitter", JIT, 12 }, { "Errores", PCT, 0 }, { "Saltos", PCT, 0 }, { "Noise", PCT, 10 }, { "Diafonía", PCT, 10 }, { "Desgaste", PCT, 10 }, { "Mezcla", PCT, 100 } } },
+      { { "Bits", BITS, 100 }, { "Jitter", JIT, 0 }, { "Errores", PCT, 0 }, { "Saltos", PCT, 0 }, { "Noise", PCT, 10 }, { "Diafonía", PCT, 10 }, { "Desgaste", PCT, 10 }, { "Mezcla", PCT, 100 } } },
     { "casete", "Casete", "Casetera de los 80", "Tipo de cinta", 4,
       { { "Tipo I", "Normal, férrico", 13500, 51, -38 }, { "Tipo II", "Cromo", 16000, 55, -36 }, { "Tipo III", "Ferrocromo", 16500, 55, -39 }, { "Tipo IV", "Metal", 18500, 57, -44 } },
       "Reducción de ruido", 3, { "No", "Tipo B", "Tipo C" }, "Velocidad en IPS", 2, { "1⅞", "3¾" }, 1, 0, 0,
-      { { "Bias", BIAS, 50 }, { "Noise", PCT, 50 }, { "Wow", WOW5, 14 }, { "Flutter", WOW5, 12 }, { "Azimut", AZI, 10 }, { "Cortes", PCT, 5 }, { "Desgaste", PCT, 15 }, { "Mezcla", PCT, 100 } } },
+      { { "Bias", BIAS, 50 }, { "Noise", PCT, 40 }, { "Wow", WOWT, 34 }, { "Flutter", FLUT, 30 }, { "Azimut", AZI, 12 }, { "Cortes", PCT, 8 }, { "Desgaste", PCT, 15 }, { "Mezcla", PCT, 100 } } },
     { "reel", "Reel to reel", "Grabador de los 80", "Tipo de cinta", 8,
       { { "Años 50", "acetato, oscura y con cuerpo", 12000, 50, -33 }, { "Años 60", "cálida, satura antes", 17000, 56, -36 }, { "Bajo ruido", "la clásica de los 70", 20000, 61, -42 }, { "Alto nivel", "años 80, con más margen", 21000, 64, -46 },
         { "Alta salida", "años 90, la más limpia", 23000, 67, -51 }, { "Cromo", "agudos abiertos, poco ruido", 24000, 66, -43 }, { "Larga duración", "fina, menos nivel y más inestable", 18500, 58, -39 }, { "Envejecida", "con cortes y menos agudos", 11500, 52, -37 } },
       "Velocidad en IPS", 3, { "7.5", "15", "30" }, "Pistas", 2, { "2", "4" }, 3, 1, 0,
-      { { "Bias", BIAS, 50 }, { "Noise", PCT, 40 }, { "Wow", WOW3, 8 }, { "Flutter", WOW3, 8 }, { "Delay", PCT, 0 }, { "Ecos", PCT, 25 }, { "Desgaste", PCT, 10 }, { "Mezcla", PCT, 100 } } },
+      { { "Bias", BIAS, 50 }, { "Noise", PCT, 40 }, { "Wow", WOWT, 17 }, { "Flutter", FLUT, 20 }, { "Delay", PCT, 0 }, { "Ecos", PCT, 0 }, { "Desgaste", PCT, 10 }, { "Mezcla", PCT, 100 } } },
     { "vinilo", "Vinilo", "Bandeja de los 90", "Tipo de disco", 8,
       { { "LP nuevo", "33 rpm, prensado limpio", 20000, 64, -50 }, { "LP usado", "33 rpm, con polvo y rayas", 15500, 54, -44 }, { "LP 180 g", "33 rpm, prensado grueso y silencioso", 21000, 67, -53 }, { "Single 45", "7 pulgadas, corte fuerte", 20500, 60, -46 },
         { "Maxi 45", "12 pulgadas, graves con pegada", 21500, 65, -48 }, { "De color", "33 rpm, algo más de ruido de fondo", 18000, 57, -46 }, { "Flexi", "lámina flexible, frágil e inestable", 10500, 47, -37 }, { "Pasta 78", "78 rpm, mono, ruido fuerte", 7500, 38, -32 } },
@@ -42,6 +45,23 @@ inline const Format formats[4] = {
 };
 constexpr double discRpm[8] = { 33.33, 33.33, 33.33, 45, 45, 33.33, 33.33, 78 };
 constexpr double headDelay[3] = { 0.267, 0.133, 0.067 };   // separacion entre cabezas (2 pulgadas) / velocidad
+
+// Caracter de cada tipo. eq: { Hz, dB, ancho }. h3 y h2: armonicos de un tono de -6 dBFS. ruido: dBFS RMS con Noise en su valor inicial
+struct Voice { struct Band { double f, db, q; } eq[4]; double low, cut, h3, h2, noise, pre, comp, grain, wander, speed, level; };
+inline const Voice cassetteVoice[4] = {
+    { { { 85, 4.4, 0.9 }, { 280, 2.4, 0.7 }, { 3200, -3.4, 0.7 }, { 700, 0, 1 } }, 34, 6800, -23, -42, -46, 9, 0.28, 0.055, 1.2, 1.25, 1.1 },
+    { { { 70, 1.4, 1.0 }, { 320, -2.6, 0.7 }, { 5200, 3.2, 0.9 }, { 1200, 0.8, 0.8 } }, 38, 12500, -27, -50, -53, 12, 0.20, 0.036, 0.7, 1.0, 2.2 },
+    { { { 62, 4.0, 0.9 }, { 1300, -4.2, 0.55 }, { 7800, 3.8, 0.9 }, { 180, 1.0, 0.8 } }, 28, 14000, -28, -48, -52, 11, 0.22, 0.040, 0.7, 1.0, 0 },
+    { { { 55, 2.6, 1.0 }, { 420, -1.6, 0.7 }, { 2600, 1.8, 0.8 }, { 10500, 3.4, 0.9 } }, 26, 17500, -35, -58, -57, 7, 0.10, 0.020, 0.35, 0.8, -0.3 } };
+inline const Voice reelVoice[8] = {
+    { { { 210, 3.4, 0.7 }, { 1300, 3.0, 0.8 }, { 4500, -3.0, 0.7 }, { 90, -1.0, 1 } }, 75, 6200, -20, -34, -46, 8, 0.34, 0.050, 0.9, 2.2, 4.6 },
+    { { { 105, 3.6, 0.8 }, { 420, 2.0, 0.7 }, { 4200, -2.2, 0.7 }, { 1500, 0, 1 } }, 34, 9800, -23, -40, -51, 8, 0.28, 0.032, 0.5, 1.4, 1.5 },
+    { { { 72, 3.4, 0.9 }, { 240, 1.6, 0.8 }, { 2600, -1.8, 0.7 }, { 9000, 0.6, 1 } }, 26, 15000, -27, -46, -56, 7, 0.22, 0.020, 0.3, 1.0, 0.4 },
+    { { { 58, 3.6, 1.0 }, { 340, -2.2, 0.8 }, { 3800, 1.8, 0.8 }, { 1000, 0, 1 } }, 24, 19000, -30, -52, -60, 6, 0.18, 0.014, 0.2, 0.9, 0.3 },
+    { { { 48, 1.8, 1.0 }, { 300, -0.8, 0.8 }, { 9500, 2.6, 0.7 }, { 1000, 0, 1 } }, 20, 23000, -40, -62, -66, 4, 0.07, 0.007, 0.1, 0.7, 0.1 },
+    { { { 130, -2.0, 0.8 }, { 420, -2.0, 0.7 }, { 6500, 4.4, 0.8 }, { 12500, 2.0, 1 } }, 32, 21000, -29, -54, -62, 11, 0.14, 0.018, 0.2, 0.9, 2.9 },
+    { { { 70, -3.0, 0.8 }, { 850, 2.2, 0.7 }, { 6500, -2.4, 0.7 }, { 250, 0, 1 } }, 45, 11500, -25, -42, -53, 9, 0.24, 0.038, 0.8, 2.0, 4.4 },
+    { { { 65, -4.0, 0.8 }, { 520, 3.2, 0.7 }, { 3600, -4.5, 0.7 }, { 200, 1, 1 } }, 60, 4600, -21, -34, -45, 8, 0.36, 0.075, 2.4, 3.2, 5.9 } };
 
 struct Settings
 {
@@ -66,7 +86,7 @@ struct Biquad
     Biquad inverse() const { return norm (1, a1, a2, b0, b1, b2); }
 };
 
-constexpr int maxStages = 12;
+constexpr int maxStages = 16;
 struct Config
 {
     std::array<Biquad, maxStages> eq[2]; int stages = 0; Biquad pre; bool usePre = false;
@@ -74,6 +94,7 @@ struct Config
     double leak0 = 0, leakHi = 0, leakLo = 0; bool mono = false, bassMono = false; double pHi = 0, pLo = 0;
     double noise = 0, sn = 90, rumble = 0, dust = 0, clickRate = 0, clickAmp = 0;
     double wow = 0, wowHz = 1, flutter = 0, flutterHz = 9, skew = 0, jitter = 0;
+    double comp = 0, grain = 0, wander = 0, nr = 0, makeup = 1; bool dither = true;   // compresion, ruido de modulacion, inestabilidad y reduccion de ruido
     double lsb = 0, errRate = 0, skipRate = 0, dropRate = 0, dropDepth = 0;
     double echoTime = 0.133, echo = 0, echoFb = 0, stopTime = 1.1, mix = 1; bool clip = false;
 
@@ -113,45 +134,46 @@ inline Config makeConfig (const Settings& s, double sr)
     c.pHi = std::exp (-2 * pi * 6000 / sr); c.pLo = std::exp (-2 * pi * 110 / sr); c.mix = k[7] / 100; c.pre = Biquad::high (3200, 6, sr);
     const auto noiseDb = [] (float v, double nominal, double slope) { return v < 0.5f ? 200.0 : (nominal - v) * slope; };   // 0 = sin ruido
 
+    // ruido: en el valor inicial de la perilla da el nivel propio del tipo; de ahi sube 0,45 dB por punto
+    const auto hissAt = [&] (double own, float v, double nominal) { c.noise = v < 0.5f ? 0 : lin (own + (v - nominal) * 0.45); c.sn = v < 0.5f ? 250 : -18 - 20 * std::log10 (c.noise); };
+
     if (s.fmt == CD)
     {
-        const double wear = k[6] / 100; const int bits = (int) std::lround (8 + k[0] * 0.08);
-        if (s.type == 3) both (Biquad::hp (38, 0.707, sr));
-        if (s.type == 0) { both (Biquad::bell (9000, 0.4, 2, sr)); both (Biquad::bell (14000, -0.4, 2, sr)); }
-        if (s.type == 2) both (Biquad::high (std::min (16000.0, top), -0.8, sr));
-        lowpass (T.cut * (1 - 0.05 * wear), 8);
-        if (s.b == 0) drive (T.h3, T.h3 - 6);
-        leak ((s.b ? 96 : 90) - k[5] * 0.35, 1.2, 0); c.clip = true;
-        c.lsb = std::pow (2.0, 1 - bits); const double extra = noiseDb (k[4], 10, 0.3);
-        const double snNoise = T.sn - (s.a == 1 ? 6 : s.a == 2 ? 1 : 0) + extra; c.noise = extra > 150 ? 0 : lin (-3 - snNoise);
-        c.sn = -3 - 10 * std::log10 (c.noise * c.noise + c.lsb * c.lsb / 4);
-        c.jitter = k[1] * 20e-12; const double scr = s.a == 1 ? 0.35 : s.a == 2 ? 0.04 : 0;
-        const double e = k[2] / 100 + scr + (wear > 0.3 ? (wear - 0.3) * 0.3 : 0); c.errRate = 20 * e * e; c.skipRate = 0.8 * std::pow (k[3] / 100, 1.5); c.stopTime = 0.02;
+        const double wear = k[6] / 100, w = s.b ? 0.35 : 1; const int bits = (int) std::lround (4 + k[0] * 0.12);   // la salida digital deja pasar menos caracter
+        struct V { double low, f1, d1, f2, d2, hi, cut, h3, h2, noise, sep; }; const V v[4] = { { 20, 110, -2.2, 5200, 3.6, 0, 17500, -42, -60, -80, 62 }, { 5, 85, 2.0, 2800, -1.0, 0, 20800, -58, -46, -92, 84 }, { 5, 260, 1.6, 3500, -1.4, -4.0, 20500, -70, -56, -94, 78 }, { 105, 900, 2.6, 3200, 1.6, -4.5, 15500, -32, -42, -64, 34 } }; const auto& q = v[s.type];
+        both (Biquad::hp (s.b ? std::min (q.low, 40.0) : q.low, 0.707, sr)); both (Biquad::bell (q.f1, q.d1 * w, 0.7, sr)); both (Biquad::bell (q.f2, q.d2 * w, 0.8, sr)); both (Biquad::high (6500, q.hi * w, sr));
+        lowpass (q.cut * (1 - 0.35 * wear), s.type == 0 ? 8 : 4);
+        if (s.b == 0) drive (q.h3, q.h2);
+        c.clip = true; const double d = k[5] / 100; leak (std::min (s.b ? 96.0 : q.sep, 60 - 57 * std::sqrt (d) + (d < 0.005 ? 40 : 0)), 0.3, 0);
+        c.lsb = std::pow (2.0, 1 - (s.type == 0 ? std::min (bits, 14) : bits)); c.dither = bits > 12 && s.type != 0; hissAt (q.noise + (s.a == 2 ? 6 : 0), k[4], 10);
+        c.sn = -3 - 10 * std::log10 (c.noise * c.noise + c.lsb * c.lsb / (c.dither ? 4 : 12)); c.jitter = 400e-9 * std::pow (k[1] / 100, 2.0);
+        const double e = k[2] / 100 + (s.a == 1 ? 0.45 : s.a == 2 ? 0.06 : 0) + wear * 0.5 * wear; c.errRate = 22 * e * e; c.skipRate = 1.2 * std::pow (k[3] / 100, 1.3) + (s.a == 1 ? 0.06 : 0); c.stopTime = 0.02;
         return c;
     }
-    if (s.fmt == CASETE)
+    if (s.fmt == CASETE || s.fmt == REEL)
     {
-        const double bi = k[0] * 0.06 - 3, wear = k[6], fast = s.b ? 1.25 : 1;
-        both (Biquad::hp (24, 0.707, sr)); both (Biquad::bell (s.b ? 110 : 62, 1.6, 1.3, sr)); both (Biquad::high (8000, -bi * 1.5, sr));
-        lowpass (T.cut * (1 - 0.0035 * wear) * fast, 4);
-        const double az = k[4] * 0.3, fl = 90000 / (1 + az * 0.3), fr = 90000 / (1 + az * 0.42);
-        add (fl < top ? Biquad::lp1 (fl, sr) : Biquad(), fr < top ? Biquad::lp1 (fr, sr) : Biquad());
-        drive (T.h3 - bi * 1.8, -60); c.usePre = true; leak (41 - az * 0.3, 1.3, 0.8);
-        const double n = noiseDb (k[1], 50, 0.3); c.sn = T.sn + (s.a == 1 ? 9 : s.a == 2 ? 18 : 0) + n + (s.b ? 3 : 0); c.noise = n > 150 ? 0 : lin (-18 - c.sn);
-        const double div = s.b ? 1.6 : 1; c.wow = k[2] * 0.005 / div; c.flutter = k[3] * 0.005 / div; c.wowHz = 0.9; c.flutterHz = s.b ? 13 : 9; c.skew = az * 5.5e-6 / (s.b ? 2 : 1);
-        c.dropRate = 3.0 * std::pow (k[5] / 100, 1.3) + wear * 0.002; c.dropDepth = 6 + k[5] * 0.16; c.stopTime = 0.9;
-    }
-    else if (s.fmt == REEL)
-    {
-        const double bi = k[0] * 0.06 - 3; const double hp[3] = { 18, 24, 38 }, up[3] = { 38, 64, 115 }, dn[3] = { 80, 135, 240 }, sp[3] = { 0.82, 1.05, 1.35 }, wf[3] = { 1.5, 1, 0.7 }, nn[3] = { -3, 0, 2 }, fh[3] = { 8, 12, 18 };
-        both (Biquad::hp (hp[s.a], 0.707, sr)); both (Biquad::bell (up[s.a], 1.9, 1.4, sr)); both (Biquad::bell (dn[s.a], -0.7, 1.6, sr)); both (Biquad::high (9000, -bi * 1.1, sr));
-        lowpass (T.cut * sp[s.a] * (1 - 0.003 * k[6]), 4);
-        drive (T.h3 - bi * 1.6, -68); c.usePre = true; leak (s.b ? 46 : 54, 1.1, 0.8);
-        const double n = noiseDb (k[1], 40, 0.3); c.sn = T.sn + nn[s.a] - (s.b ? 3 : 0) + n; c.noise = n > 150 ? 0 : lin (-18 - c.sn);
-        c.wow = k[2] * 0.003 * wf[s.a]; c.flutter = k[3] * 0.003 * wf[s.a]; c.wowHz = 0.7 * (1 + 0.5 * s.a); c.flutterHz = fh[s.a];
-        c.echoTime = headDelay[s.a]; c.echo = std::pow (k[4] / 100, 1.3); c.echoFb = k[5] * 0.0088; c.dropRate = k[6] * 0.004; c.dropDepth = 5; c.stopTime = 1.5;
-        if (s.type == 6) { c.wow *= 1.3; c.flutter *= 1.5; c.dropRate += 0.15; }                       // cinta fina
-        if (s.type == 7) { c.wow *= 1.4; c.flutter *= 1.8; c.dropRate += 0.9; c.dropDepth = 11; }      // cinta vieja
+        const bool reel = s.fmt == REEL; const auto& v = reel ? reelVoice[s.type] : cassetteVoice[s.type]; const double bi = (k[0] - 50) / 50, wear = k[6] / 100;   // bias de -1 a +1
+        // velocidad: mas rapido = mas agudos, menos ruido y el realce de graves mas arriba
+        const double cutX = reel ? (s.a == 0 ? 0.58 : s.a == 1 ? 1 : 1.35) : (s.b ? 1.4 : 1), lowX = reel ? (s.a == 0 ? 0.72 : s.a == 1 ? 1 : 1.75) : (s.b ? 1.5 : 1), quiet = reel ? (s.a == 0 ? 6 : s.a == 1 ? 0 : -5) : (s.b ? -4 : 0), steady = reel ? (s.a == 0 ? 1.7 : s.a == 1 ? 1 : 0.6) : (s.b ? 0.6 : 1);
+        both (Biquad::hp (std::max (15.0, v.low * (reel ? (s.a == 2 ? 1.5 : 1) : 1)), 0.707, sr));
+        for (int i = 0; i < 4; ++i) if (v.eq[i].db != 0) both (Biquad::bell (v.eq[i].f * (v.eq[i].f < 150 ? lowX : 1), v.eq[i].db, v.eq[i].q, sr));
+        both (Biquad::high (4500, -bi * 9 - wear * 5, sr));                                          // poco bias: brillante y sucio; mucho: opaco y suave
+        const double cut = v.cut * cutX * std::pow (0.28, wear) * (bi > 0 ? 1 - 0.35 * bi : 1); lowpass (cut, 4);
+        c.pre = Biquad::high (3200, v.pre, sr); c.usePre = true; drive (std::min (-12.0, v.h3 - bi * (bi < 0 ? 11 : 6) + (reel && s.a == 2 ? -3 : reel && s.a == 0 ? 3 : 0)), v.h2);
+        c.comp = v.comp; c.grain = v.grain * (1 - 0.5 * bi) * (1 + 1.5 * wear); c.wander = v.wander + 2.2 * wear; c.makeup = lin (v.level);
+        if (reel)
+        {
+            leak (s.b ? 24 : 42, 0.8, 1.5); if (s.b) c.grain *= 1.4; hissAt (v.noise + quiet + (s.b ? 5 : 0), k[1], 40); c.wowHz = 0.7 * (1 + 0.5 * s.a); c.flutterHz = s.a == 0 ? 7 : s.a == 1 ? 11 : 17;
+            const double fb = k[5] / 100; c.echoTime = headDelay[s.a]; c.echo = std::max (std::pow (k[4] / 100, 1.2), 0.55 * fb); c.echoFb = 0.92 * fb; c.stopTime = 1.5;
+            c.dropRate = wear * 1.2 + (s.type == 7 ? 1.6 : s.type == 6 ? 0.25 : 0); c.dropDepth = s.type == 7 ? 14 : 8;
+        }
+        else
+        {
+            const double az = k[4] / 100, fl = 60000 / (1 + 26 * az * az), fr = 60000 / (1 + 40 * az * az); add (fl < top ? Biquad::lp1 (fl, sr) : Biquad(), fr < top ? Biquad::lp1 (fr, sr) : Biquad());
+            leak (30 - 14 * az, 0.9, 1.4); c.skew = az * az * 420e-6 * (s.b ? 0.5 : 1); c.nr = s.a == 0 ? 0 : s.a == 1 ? 0.5 : 0.8; hissAt (v.noise + quiet - (s.a == 1 ? 9 : s.a == 2 ? 18 : 0), k[1], 40);
+            c.wowHz = 0.9; c.flutterHz = s.b ? 13 : 9; const double d = k[5] / 100; c.dropRate = 4.5 * std::pow (d, 1.2) + wear * 0.8; c.dropDepth = 8 + 22 * d; c.stopTime = 0.9;
+        }
+        c.wow = wowPc (k[2]) * v.speed * steady; c.flutter = flutPc (k[3]) * v.speed * steady;
     }
     else
     {

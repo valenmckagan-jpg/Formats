@@ -14,11 +14,12 @@ public:
     {
         sr = rate; const int stages = sr < 50000 ? 2 : (sr < 100000 ? 1 : 0);
         os = std::make_unique<juce::dsp::Oversampling<float>> (2, (size_t) stages, juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, true); os->initProcessing (chunk);
-        osLat = (int) std::lround (os->getLatencyInSamples()); base = (int) std::lround (0.006 * sr);
+        osLat = (int) std::lround (os->getLatencyInSamples()); base = (int) std::lround (0.012 * sr);
         int n = 1; while (n < (int) (3.2 * sr)) n <<= 1; for (auto& l : line) l.assign ((size_t) n, 0.0f); mask = n - 1;
         n = 1; while (n < (int) (0.5 * sr)) n <<= 1; for (auto& l : echo) l.assign ((size_t) n, 0.0f); echoMask = n - 1;
         n = 1; while (n < latency() + chunk + 8) n <<= 1; for (auto& l : dry) l.assign ((size_t) n, 0.0f); dryMask = n - 1;
         if (table.empty()) makeTable();
+        eA = 1 - std::exp (-2 * pi * 5500 / sr); eB = 1 - std::exp (-2 * pi * 130 / sr); atk = 1 - std::exp (-1 / (0.004 * sr)); rel = 1 - std::exp (-1 / (0.09 * sr)); nrA = 1 - std::exp (-2 * pi * 2200 / sr); wA0 = 1 - std::exp (-2 * pi * 3500 / sr); wS = 1 - std::exp (-2 * pi * 1.6 / sr);
         // nivel real del ruido filtrado, para que la relacion señal a ruido sea la que se muestra
         for (int v = 0; v < 2; ++v) { Hiss h; h.set (v == 1, sr); juce::Random r (5); double e = 0; for (int i = 0; i < 40000; ++i) { const double x = h.tick (r.nextFloat() * 2 - 1); if (i > 4000) e += x * x; } hissNorm[v] = 1 / std::sqrt (e / 36000); }
         reset();
@@ -63,11 +64,11 @@ private:
     void clearStates()
     {
         for (auto& c : eqS) for (auto& s : c) s = {}; for (auto& s : preS) s = {}; for (auto& s : deS) s = {}; for (int c = 0; c < 2; ++c) { hiLp[c] = loLp[c] = eLp[c] = eHp[c] = rum1[c] = rum2[c] = click[c] = clickV[c] = hold[c] = 0; }
-        sideLp = 0; drop = 0; dropLen = 0; err = 0; skipLeft = 0; skipExtra = 0; nextClick = nextDrop = nextErr = nextSkip = 0;
+        sideLp = 0; drop = 0; for (int c = 0; c < 2; ++c) env[c] = hiEnv[c] = nrLp[c] = wLp[c] = 0; dropLen = 0; err = 0; skipLeft = 0; skipExtra = 0; nextClick = nextDrop = nextErr = nextSkip = 0;
     }
     void applyMachine()
     {
-        clearStates(); for (auto& h : hiss) { h.set (cur.fmt == CD, sr); } echoD = cfg.echoTime * sr; for (auto& l : echo) std::fill (l.begin(), l.end(), 0.0f);
+        clearStates(); for (auto& h : hiss) h.set (cur.fmt == CD, sr); for (auto& h : asp) h.set (false, sr); deQ = cfg.pre.inverse(); echoD = cfg.echoTime * sr; for (auto& l : echo) std::fill (l.begin(), l.end(), 0.0f);
         nextClick = expo (juce::jmax (0.02, cfg.clickRate)); nextDrop = expo (juce::jmax (0.02, cfg.dropRate)); nextErr = expo (juce::jmax (0.02, cfg.errRate)); nextSkip = expo (juce::jmax (0.02, cfg.skipRate));
     }
     // un evento al azar cada tanto; con frecuencia cero no ocurre nunca
@@ -81,7 +82,7 @@ private:
         else if (! change)
         {
             bool moved = false; for (size_t i = 0; i < 8; ++i) { const float d = target.k[i] - cur.k[i]; if (d != 0) { cur.k[i] = std::abs (d) < 0.02f ? target.k[i] : cur.k[i] + d * 0.08f; moved = true; } }
-            if (moved) cfg = makeConfig (cur, sr);
+            if (moved) { cfg = makeConfig (cur, sr); deQ = cfg.pre.inverse(); }
         }
         const double inT = lin (target.inDb), outT = lin (target.outDb), emuT = target.emu ? 1 : 0, sm = 1 - std::exp (-1 / (0.008 * sr)), rmsA = 1 - std::exp (-1 / (0.3 * sr));
         float buf[2][chunk], raw[2][chunk];
@@ -105,6 +106,7 @@ private:
         {
             double v[2];
             for (int c = 0; c < 2; ++c) { v[c] = buf[c][i]; if (cfg.usePre) v[c] = deS[c].tick (de(), v[c]); for (int s = 0; s < cfg.stages; ++s) v[c] = eqS[c][(size_t) s].tick (cfg.eq[c][(size_t) s], v[c]); }
+            if (cur.fmt == CASETE || cur.fmt == REEL) tape (v);
             // imagen estereo
             if (cfg.bassMono) { double m = (v[0] + v[1]) * 0.5, s = (v[0] - v[1]) * 0.5; sideLp += (1 - cfg.pLo) * (s - sideLp); s -= 0.8 * sideLp; v[0] = m + s; v[1] = m - s; }
             if (cfg.mono) v[0] = v[1] = (v[0] + v[1]) * 0.5;
@@ -132,7 +134,7 @@ private:
             transport (target.run); double out[2];
             for (int c = 0; c < 2; ++c)
             {
-                const double sk = d + (c ? 0.5 : -0.5) * cfg.skew * sr; double y = phase == Stopped ? 0 : read (c, sk + extra + skipExtra); if (phase == Catch) y = y * (1 - xfade) + read (c, sk) * xfade; out[c] = y;
+                const double sk = d + (c ? 0.5 : -0.5) * (cfg.skew + skNow) * sr; double y = phase == Stopped ? 0 : read (c, sk + extra + skipExtra); if (phase == Catch) y = y * (1 - xfade) + read (c, sk) * xfade; out[c] = y;
             }
             ++wp;
             if (cur.fmt == CD) digital (out);
@@ -145,6 +147,20 @@ private:
             {
                 const double wet = out[c] * level * sw, mixed = (wet * mix + raw[c][i] * inG * (1 - mix) * (phase == Run ? 1 : level)) * outG, y = raw[c][i] + (mixed - raw[c][i]) * (emu > 0.9999 ? 1 : (emu < 0.0001 ? 0 : emu)); io[c][i] = std::isfinite (y) ? (float) y : 0.0f;
             }
+        }
+    }
+
+    // lo que hace reconocible a una cinta: comprime, ensucia lo que suena y nunca esta del todo quieta
+    void tape (double* v)
+    {
+        if (--wLeft <= 0) { wLeft = (int) (sr * (0.10 + 0.25 * rng.nextFloat())); for (auto& t : wTo) t = rng.nextFloat(); skTo = rnd() * cfg.wander * 9e-6; }
+        skNow += wS * (skTo - skNow);
+        for (int c = 0; c < 2; ++c)
+        {
+            const double a = std::abs (v[c]); env[c] += (a > env[c] ? atk : rel) * (a - env[c]); double y = v[c] * std::pow (1 + env[c] * 8, -cfg.comp) * cfg.makeup;
+            y += asp[c].tick (rnd()) * hissNorm[0] * env[c] * cfg.grain;                                                                    // ruido que sigue a la musica
+            if (cfg.nr > 0) { nrLp[c] += nrA * (y - nrLp[c]); const double h = y - nrLp[c], ah = std::abs (h); hiEnv[c] += (ah > hiEnv[c] ? atk : rel) * (ah - hiEnv[c]); y = nrLp[c] + h * (1 - cfg.nr * 0.022 / (0.022 + hiEnv[c])); }
+            wNow[c] += wS * (wTo[c] - wNow[c]); const double loss = juce::jmin (0.9, wNow[c] * cfg.wander * 0.22); wLp[c] += wA0 * (y - wLp[c]); v[c] = (y + (wLp[c] - y) * loss) * (1 - 0.35 * loss);   // contacto irregular con el cabezal
         }
     }
 
@@ -169,7 +185,7 @@ private:
     {
         if (err > 0) { --err; for (int c = 0; c < 2; ++c) y[c] = hold[c] *= 0.9995; }
         else { if (due (nextErr, cfg.errRate)) err = (int) (sr * (0.0003 + 0.004 * rng.nextFloat() * rng.nextFloat())); for (int c = 0; c < 2; ++c) hold[c] = y[c]; }
-        if (cfg.lsb > 0) for (int c = 0; c < 2; ++c) y[c] = std::floor (y[c] / cfg.lsb + 0.5 + (rng.nextFloat() - rng.nextFloat())) * cfg.lsb;   // cuantizacion con dither
+        if (cfg.lsb > 0) for (int c = 0; c < 2; ++c) y[c] = std::floor (y[c] / cfg.lsb + 0.5 + (cfg.dither ? rng.nextFloat() - rng.nextFloat() : 0.0f)) * cfg.lsb;   // cuantizacion con dither
     }
     void addNoise (double* y)
     {
@@ -181,16 +197,16 @@ private:
         if (cfg.dust > 0 && rng.nextFloat() < 55.0f / (float) sr) { const double s = cfg.dust * rnd() * 3; clickV[rng.nextInt (2)] += s; }
         const double w = 2 * pi * juce::jmin (2600.0, sr * 0.1) / sr; for (int c = 0; c < 2; ++c) { clickV[c] -= w * click[c]; clickV[c] *= 1 - 0.9 * w; click[c] += w * clickV[c]; y[c] += click[c] * 2; }
     }
-    const Biquad& pre() { if (preSr != sr) { preQ = Biquad::high (3200, 6, sr); deQ = preQ.inverse(); preSr = sr; eA = 1 - std::exp (-2 * pi * 5500 / sr); eB = 1 - std::exp (-2 * pi * 130 / sr); } return preQ; }
-    const Biquad& de() { pre(); return deQ; }
+    const Biquad& pre() const { return cfg.pre; }
+    const Biquad& de() const { return deQ; }
 
     static constexpr int taps = 24, phases = 256;
     double sr = 48000; std::unique_ptr<juce::dsp::Oversampling<float>> os; int osLat = 0, base = 288; std::vector<float> line[2], echo[2], dry[2], table; int mask = 0, echoMask = 0, dryMask = 0, wp = 0, ewp = 0, dwp = 0;
     Settings cur; Config cfg; bool first = true; juce::Random rng { 20261230 };
-    std::array<State, maxStages> eqS[2]; State preS[2], deS[2]; Biquad preQ, deQ; double preSr = 0, eA = 0.5, eB = 0.02;
-    double hiLp[2] {}, loLp[2] {}, eLp[2] {}, eHp[2] {}, rum1[2] {}, rum2[2] {}, click[2] {}, clickV[2] {}, hold[2] {}, sideLp = 0; Hiss hiss[2]; double hissNorm[2] { 1, 1 };
+    std::array<State, maxStages> eqS[2]; State preS[2], deS[2]; Biquad deQ; double eA = 0.5, eB = 0.02;
+    double hiLp[2] {}, loLp[2] {}, eLp[2] {}, eHp[2] {}, rum1[2] {}, rum2[2] {}, click[2] {}, clickV[2] {}, hold[2] {}, sideLp = 0; Hiss hiss[2], asp[2]; double env[2] {}, hiEnv[2] {}, nrLp[2] {}, wLp[2] {}, wNow[2] {}, wTo[2] {}, skNow = 0, skTo = 0; int wLeft = 0; double hissNorm[2] { 1, 1 };
     double wowPh = 0, flPh = 0, slow = 0, slowT = 0, fast = 0, fastT = 0; int slowN = 0, fastN = 0; double echoD = 6000;
     double inG = 1, outG = 1, emu = 1, mix = 1, sw = 1, speed = 1, extra = 0, xfade = 1; Phase phase = Run;
-    double drop = 0, dropG = 0, nextClick = 0, nextDrop = 0, nextErr = 0, nextSkip = 0; int dropLen = 0, dropTot = 1, err = 0, skipLeft = 0, loopLen = 0, loopLeft = 0; double skipExtra = 0;
+    double atk = 0, rel = 0, nrA = 0, wA0 = 0, wS = 0; double drop = 0, dropG = 0, nextClick = 0, nextDrop = 0, nextErr = 0, nextSkip = 0; int dropLen = 0, dropTot = 1, err = 0, skipLeft = 0, loopLen = 0, loopLeft = 0; double skipExtra = 0;
 };
 } // namespace fm
