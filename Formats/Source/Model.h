@@ -49,10 +49,10 @@ constexpr double headDelay[3] = { 0.267, 0.133, 0.067 };   // separacion entre c
 // Caracter de cada tipo. eq: { Hz, dB, ancho }. h3 y h2: armonicos de un tono de -6 dBFS. ruido: dBFS RMS con Noise en su valor inicial
 struct Voice { struct Band { double f, db, q; } eq[4]; double low, cut, h3, h2, noise, pre, comp, grain, wander, speed, level; };
 inline const Voice cassetteVoice[4] = {
-    { { { 85, 4.4, 0.9 }, { 280, 2.4, 0.7 }, { 3200, -3.4, 0.7 }, { 700, 0, 1 } }, 34, 6800, -23, -42, -46, 9, 0.28, 0.055, 1.2, 1.25, 1.1 },
-    { { { 70, 1.4, 1.0 }, { 320, -2.6, 0.7 }, { 5200, 3.2, 0.9 }, { 1200, 0.8, 0.8 } }, 38, 12500, -27, -50, -53, 12, 0.20, 0.036, 0.7, 1.0, 2.2 },
-    { { { 62, 4.0, 0.9 }, { 1300, -4.2, 0.55 }, { 7800, 3.8, 0.9 }, { 180, 1.0, 0.8 } }, 28, 14000, -28, -48, -52, 11, 0.22, 0.040, 0.7, 1.0, 0 },
-    { { { 55, 2.6, 1.0 }, { 420, -1.6, 0.7 }, { 2600, 1.8, 0.8 }, { 10500, 3.4, 0.9 } }, 26, 17500, -35, -58, -57, 7, 0.10, 0.020, 0.35, 0.8, -0.3 } };
+    { { { 85, 4.4, 0.9 }, { 280, 2.4, 0.7 }, { 3200, -3.4, 0.7 }, { 700, 0, 1 } }, 34, 6000, -20, -42, -46, 9, 0.62, 0, 1.2, 1.25, 4.8 },
+    { { { 70, 1.8, 1.0 }, { 320, -2.2, 0.7 }, { 4200, 2.0, 0.9 }, { 1200, 0.8, 0.8 } }, 38, 8800, -23, -50, -53, 12, 0.52, 0, 0.7, 1.0, 5.1 },
+    { { { 62, 4.0, 0.9 }, { 1300, -3.8, 0.55 }, { 6000, 2.6, 0.9 }, { 180, 1.0, 0.8 } }, 28, 10000, -24, -48, -52, 11, 0.54, 0, 0.7, 1.0, 3.5 },
+    { { { 55, 2.6, 1.0 }, { 420, -1.6, 0.7 }, { 2600, 1.4, 0.8 }, { 8000, 1.6, 0.9 } }, 26, 13000, -29, -58, -57, 7, 0.36, 0, 0.35, 0.8, 2.4 } };
 inline const Voice reelVoice[8] = {
     { { { 210, 3.4, 0.7 }, { 1300, 3.0, 0.8 }, { 4500, -3.0, 0.7 }, { 90, -1.0, 1 } }, 75, 6200, -20, -34, -46, 8, 0.34, 0.050, 0.9, 2.2, 4.6 },
     { { { 105, 3.6, 0.8 }, { 420, 2.0, 0.7 }, { 4200, -2.2, 0.7 }, { 1500, 0, 1 } }, 34, 9800, -23, -40, -51, 8, 0.28, 0.032, 0.5, 1.4, 1.5 },
@@ -94,7 +94,7 @@ struct Config
     double leak0 = 0, leakHi = 0, leakLo = 0; bool mono = false, bassMono = false; double pHi = 0, pLo = 0;
     double noise = 0, sn = 90, rumble = 0, dust = 0, clickRate = 0, clickAmp = 0;
     double wow = 0, wowHz = 1, flutter = 0, flutterHz = 9, skew = 0, jitter = 0;
-    double comp = 0, grain = 0, wander = 0, nr = 0, makeup = 1; bool dither = true;   // compresion, ruido de modulacion, inestabilidad y reduccion de ruido
+    bool fast = false; double comp = 0, grain = 0, wander = 0, nr = 0, makeup = 1; bool dither = true;   // compresion, ruido de modulacion, inestabilidad y reduccion de ruido
     double lsb = 0, errRate = 0, skipRate = 0, dropRate = 0, dropDepth = 0;
     double echoTime = 0.133, echo = 0, echoFb = 0, stopTime = 1.1, mix = 1; bool clip = false;
 
@@ -159,11 +159,11 @@ inline Config makeConfig (const Settings& s, double sr)
         for (int i = 0; i < 4; ++i) if (v.eq[i].db != 0) both (Biquad::bell (v.eq[i].f * (v.eq[i].f < 150 ? lowX : 1), v.eq[i].db, v.eq[i].q, sr));
         both (Biquad::high (4500, -bi * 9 - wear * 5, sr));                                          // poco bias: brillante y sucio; mucho: opaco y suave
         const double cut = v.cut * cutX * std::pow (0.28, wear) * (bi > 0 ? 1 - 0.35 * bi : 1); lowpass (cut, 4);
-        c.pre = Biquad::high (3200, v.pre, sr); c.usePre = true; drive (std::min (-12.0, v.h3 - bi * (bi < 0 ? 11 : 6) + (reel && s.a == 2 ? -3 : reel && s.a == 0 ? 3 : 0)), v.h2);
-        c.comp = v.comp; c.grain = v.grain * (1 - 0.5 * bi) * (1 + 1.5 * wear); c.wander = v.wander + 2.2 * wear; c.makeup = lin (v.level);
+        c.pre = Biquad::high (3200, v.pre * 0.4, sr); c.usePre = true; drive (std::min (-12.0, v.h3 - bi * (bi < 0 ? 11 : 6) + (reel && s.a == 2 ? -3 : reel && s.a == 0 ? 3 : 0)), v.h2);
+        c.comp = v.comp; c.fast = ! reel; c.grain = 0; c.wander = v.wander + 2.2 * wear; c.makeup = lin (v.level);
         if (reel)
         {
-            leak (s.b ? 24 : 42, 0.8, 1.5); if (s.b) c.grain *= 1.4; hissAt (v.noise + quiet + (s.b ? 5 : 0), k[1], 40); c.wowHz = 0.7 * (1 + 0.5 * s.a); c.flutterHz = s.a == 0 ? 7 : s.a == 1 ? 11 : 17;
+            leak (s.b ? 24 : 42, 0.8, 1.5); hissAt (v.noise + quiet + (s.b ? 5 : 0), k[1], 40); c.wowHz = 0.7 * (1 + 0.5 * s.a); c.flutterHz = s.a == 0 ? 7 : s.a == 1 ? 11 : 17;
             const double fb = k[5] / 100; c.echoTime = headDelay[s.a]; c.echo = std::max (std::pow (k[4] / 100, 1.2), 0.55 * fb); c.echoFb = 0.92 * fb; c.stopTime = 1.5;
             c.dropRate = wear * 1.2 + (s.type == 7 ? 1.6 : s.type == 6 ? 0.25 : 0); c.dropDepth = s.type == 7 ? 14 : 8;
         }

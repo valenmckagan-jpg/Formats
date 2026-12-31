@@ -19,7 +19,7 @@ public:
         n = 1; while (n < (int) (0.5 * sr)) n <<= 1; for (auto& l : echo) l.assign ((size_t) n, 0.0f); echoMask = n - 1;
         n = 1; while (n < latency() + chunk + 8) n <<= 1; for (auto& l : dry) l.assign ((size_t) n, 0.0f); dryMask = n - 1;
         if (table.empty()) makeTable();
-        eA = 1 - std::exp (-2 * pi * 5500 / sr); eB = 1 - std::exp (-2 * pi * 130 / sr); atk = 1 - std::exp (-1 / (0.004 * sr)); rel = 1 - std::exp (-1 / (0.09 * sr)); nrA = 1 - std::exp (-2 * pi * 2200 / sr); wA0 = 1 - std::exp (-2 * pi * 3500 / sr); wS = 1 - std::exp (-2 * pi * 1.6 / sr);
+        eA = 1 - std::exp (-2 * pi * 5500 / sr); eB = 1 - std::exp (-2 * pi * 130 / sr); atk = 1 - std::exp (-1 / (0.004 * sr)); rel = 1 - std::exp (-1 / (0.09 * sr)); atkF = 1 - std::exp (-1 / (0.0008 * sr)); nrA = 1 - std::exp (-2 * pi * 2200 / sr); wA0 = 1 - std::exp (-2 * pi * 3500 / sr); wS = 1 - std::exp (-2 * pi * 1.6 / sr);
         // nivel real del ruido filtrado, para que la relacion señal a ruido sea la que se muestra
         for (int v = 0; v < 2; ++v) { Hiss h; h.set (v == 1, sr); juce::Random r (5); double e = 0; for (int i = 0; i < 40000; ++i) { const double x = h.tick (r.nextFloat() * 2 - 1); if (i > 4000) e += x * x; } hissNorm[v] = 1 / std::sqrt (e / 36000); }
         reset();
@@ -157,7 +157,7 @@ private:
         skNow += wS * (skTo - skNow);
         for (int c = 0; c < 2; ++c)
         {
-            const double a = std::abs (v[c]); env[c] += (a > env[c] ? atk : rel) * (a - env[c]); double y = v[c] * std::pow (1 + env[c] * 8, -cfg.comp) * cfg.makeup;
+            const double a = std::abs (v[c]); env[c] += (a > env[c] ? (cfg.fast ? atkF : atk) : rel) * (a - env[c]); double y = v[c] * std::pow (1 + env[c] * 8, -cfg.comp) * cfg.makeup;
             y += asp[c].tick (rnd()) * hissNorm[0] * env[c] * cfg.grain;                                                                    // ruido que sigue a la musica
             if (cfg.nr > 0) { nrLp[c] += nrA * (y - nrLp[c]); const double h = y - nrLp[c], ah = std::abs (h); hiEnv[c] += (ah > hiEnv[c] ? atk : rel) * (ah - hiEnv[c]); y = nrLp[c] + h * (1 - cfg.nr * 0.022 / (0.022 + hiEnv[c])); }
             wNow[c] += wS * (wTo[c] - wNow[c]); const double loss = juce::jmin (0.9, wNow[c] * cfg.wander * 0.22); wLp[c] += wA0 * (y - wLp[c]); v[c] = (y + (wLp[c] - y) * loss) * (1 - 0.35 * loss);   // contacto irregular con el cabezal
@@ -207,6 +207,6 @@ private:
     double hiLp[2] {}, loLp[2] {}, eLp[2] {}, eHp[2] {}, rum1[2] {}, rum2[2] {}, click[2] {}, clickV[2] {}, hold[2] {}, sideLp = 0; Hiss hiss[2], asp[2]; double env[2] {}, hiEnv[2] {}, nrLp[2] {}, wLp[2] {}, wNow[2] {}, wTo[2] {}, skNow = 0, skTo = 0; int wLeft = 0; double hissNorm[2] { 1, 1 };
     double wowPh = 0, flPh = 0, slow = 0, slowT = 0, fast = 0, fastT = 0; int slowN = 0, fastN = 0; double echoD = 6000;
     double inG = 1, outG = 1, emu = 1, mix = 1, sw = 1, speed = 1, extra = 0, xfade = 1; Phase phase = Run;
-    double atk = 0, rel = 0, nrA = 0, wA0 = 0, wS = 0; double drop = 0, dropG = 0, nextClick = 0, nextDrop = 0, nextErr = 0, nextSkip = 0; int dropLen = 0, dropTot = 1, err = 0, skipLeft = 0, loopLen = 0, loopLeft = 0; double skipExtra = 0;
+    double atk = 0, atkF = 0, rel = 0, nrA = 0, wA0 = 0, wS = 0; double drop = 0, dropG = 0, nextClick = 0, nextDrop = 0, nextErr = 0, nextSkip = 0; int dropLen = 0, dropTot = 1, err = 0, skipLeft = 0, loopLen = 0, loopLeft = 0; double skipExtra = 0;
 };
 } // namespace fm
